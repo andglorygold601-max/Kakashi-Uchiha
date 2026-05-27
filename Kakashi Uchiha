@@ -1,211 +1,653 @@
--- Auto Farm Blox Fruits
--- Script completo para Delta Executor
+-- ╔══════════════════════════════════════╗
+-- ║     Kakashi Uchiha - Blox Fruits     ║
+-- ║         Delta Executor Edition       ║
+-- ╚══════════════════════════════════════╝
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+
 local player = Players.LocalPlayer
+local mouse = player:GetMouse()
 local character = player.Character or player.CharacterAdded:Wait()
 local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
 
--- Configuración
+-- ============ SETTINGS ============
 local Settings = {
-    AutoFarm = false,
-    AutoCollectFruit = false,
-    AutoQuest = false,
-    AntiAFK = false,
-    AutoLevel = false,
-    FarmRadius = 50
+    AutoFarm     = false,
+    AutoQuest    = false,
+    AutoFruit    = false,
+    AutoClick    = false,
+    FastAttack   = false,
+    BrigMod      = false,
+    GodMode      = false,
+    AntiAFK      = false,
+    AutoLevel    = false,
+    FarmRadius   = 60,
+    ClickSpeed   = 0.05,
+    AttackSpeed  = 0.1,
 }
 
--- Islas por nivel
+local islaIndex = 1
 local Islas = {
-    {nombre = "Starter Island",   pos = Vector3.new(977, 15, 1430),   nivel = 0},
-    {nombre = "Jungle",           pos = Vector3.new(-1239, 42, 1922),  nivel = 15},
-    {nombre = "Pirate Village",   pos = Vector3.new(-1429, 15, 152),   nivel = 30},
-    {nombre = "Desert",           pos = Vector3.new(939, 15, -5278),   nivel = 60},
-    {nombre = "Snow Island",      pos = Vector3.new(1175, 15, -3212),  nivel = 100},
-    {nombre = "Skylands",         pos = Vector3.new(-4787, 250, -2105),nivel = 150},
-    {nombre = "Fountain City",    pos = Vector3.new(-1183, 15, -3196), nivel = 200},
+    {nombre="Starter Island",  pos=Vector3.new(977,15,1430),    nivel=0},
+    {nombre="Jungle",          pos=Vector3.new(-1239,42,1922),  nivel=15},
+    {nombre="Pirate Village",  pos=Vector3.new(-1429,15,152),   nivel=30},
+    {nombre="Desert",          pos=Vector3.new(939,15,-5278),   nivel=60},
+    {nombre="Snow Island",     pos=Vector3.new(1175,15,-3212),  nivel=100},
+    {nombre="Skylands",        pos=Vector3.new(-4787,250,-2105),nivel=150},
+    {nombre="Fountain City",   pos=Vector3.new(-1183,15,-3196), nivel=200},
 }
 
--- ============ GUI ============
-local ScreenGui = Instance.new("ScreenGui")
-local Frame = Instance.new("Frame")
-local Title = Instance.new("TextLabel")
-local StatusLabel = Instance.new("TextLabel")
+-- ============ COLORES NEÓN ============
+local C = {
+    bg       = Color3.fromRGB(10, 10, 20),
+    panel    = Color3.fromRGB(18, 18, 35),
+    card     = Color3.fromRGB(25, 25, 45),
+    neon1    = Color3.fromRGB(0, 200, 255),
+    neon2    = Color3.fromRGB(180, 0, 255),
+    neon3    = Color3.fromRGB(0, 255, 150),
+    neonRed  = Color3.fromRGB(255, 50, 80),
+    text     = Color3.fromRGB(220, 220, 255),
+    subtext  = Color3.fromRGB(130, 130, 170),
+    white    = Color3.new(1,1,1),
+    on       = Color3.fromRGB(0, 255, 150),
+    off      = Color3.fromRGB(255, 50, 80),
+}
 
-ScreenGui.Name = "BloxFarmGUI"
+-- ============ GUI BASE ============
+local OldGui = player.PlayerGui:FindFirstChild("KakashiGUI")
+if OldGui then OldGui:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "KakashiGUI"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = player.PlayerGui
 
-Frame.Size = UDim2.new(0, 220, 0, 430)
-Frame.Position = UDim2.new(0, 10, 0.2, 0)
-Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-Frame.BorderSizePixel = 0
-Frame.Active = true
-Frame.Draggable = true
-Frame.Parent = ScreenGui
+-- Ventana principal
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 420, 0, 520)
+Main.Position = UDim2.new(0.5, -210, 0.5, -260)
+Main.BackgroundColor3 = C.bg
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Parent = ScreenGui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 8)
-Corner.Parent = Frame
+-- Borde neón animado
+local Border = Instance.new("UIStroke", Main)
+Border.Color = C.neon1
+Border.Thickness = 1.5
+Border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
-Title.Size = UDim2.new(1, 0, 0, 35)
-Title.BackgroundColor3 = Color3.fromRGB(255, 85, 0)
-Title.Text = "🍎 Blox Farm - Delta"
-Title.TextColor3 = Color3.new(1, 1, 1)
-Title.TextScaled = true
-Title.Font = Enum.Font.GothamBold
-Title.Parent = Frame
+-- Animación borde
+local borderColors = {C.neon1, C.neon2, C.neon3, C.neon1}
+local borderIdx = 1
+task.spawn(function()
+    while Main.Parent do
+        borderIdx = borderIdx % #borderColors + 1
+        TweenService:Create(Border, TweenInfo.new(1.5), {Color=borderColors[borderIdx]}):Play()
+        task.wait(1.5)
+    end
+end)
 
-local TitleCorner = Instance.new("UICorner")
-TitleCorner.CornerRadius = UDim.new(0, 8)
-TitleCorner.Parent = Title
+-- ===== TOPBAR =====
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 48)
+TopBar.BackgroundColor3 = C.panel
+TopBar.BorderSizePixel = 0
+TopBar.Parent = Main
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
 
--- Función para crear botones
-local function crearBoton(texto, posY, padre)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.9, 0, 0, 35)
-    btn.Position = UDim2.new(0.05, 0, 0, posY)
-    btn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
-    btn.Text = texto .. ": OFF"
-    btn.TextColor3 = Color3.new(1, 1, 1)
-    btn.TextScaled = true
-    btn.Font = Enum.Font.GothamBold
-    btn.Parent = padre
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = btn
-    return btn
+local TopFix = Instance.new("Frame")
+TopFix.Size = UDim2.new(1, 0, 0.5, 0)
+TopFix.Position = UDim2.new(0, 0, 0.5, 0)
+TopFix.BackgroundColor3 = C.panel
+TopFix.BorderSizePixel = 0
+TopFix.Parent = TopBar
+
+-- Icono
+local Icon = Instance.new("TextLabel")
+Icon.Size = UDim2.new(0, 36, 0, 36)
+Icon.Position = UDim2.new(0, 10, 0.5, -18)
+Icon.BackgroundColor3 = C.neon2
+Icon.Text = "K"
+Icon.TextColor3 = C.white
+Icon.TextScaled = true
+Icon.Font = Enum.Font.GothamBold
+Icon.Parent = TopBar
+Instance.new("UICorner", Icon).CornerRadius = UDim.new(0, 8)
+
+-- Título
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(0, 200, 0, 24)
+TitleLbl.Position = UDim2.new(0, 54, 0, 6)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "Kakashi Uchiha"
+TitleLbl.TextColor3 = C.white
+TitleLbl.TextSize = 16
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.Parent = TopBar
+
+local SubLbl = Instance.new("TextLabel")
+SubLbl.Size = UDim2.new(0, 200, 0, 16)
+SubLbl.Position = UDim2.new(0, 54, 0, 28)
+SubLbl.BackgroundTransparency = 1
+SubLbl.Text = "Blox Fruits • Delta Edition"
+SubLbl.TextColor3 = C.neon1
+SubLbl.TextSize = 11
+SubLbl.Font = Enum.Font.Gotham
+SubLbl.TextXAlignment = Enum.TextXAlignment.Left
+SubLbl.Parent = TopBar
+
+-- Botón minimizar
+local BtnMin = Instance.new("TextButton")
+BtnMin.Size = UDim2.new(0, 30, 0, 30)
+BtnMin.Position = UDim2.new(1, -74, 0.5, -15)
+BtnMin.BackgroundColor3 = Color3.fromRGB(40, 40, 70)
+BtnMin.Text = "─"
+BtnMin.TextColor3 = C.subtext
+BtnMin.TextSize = 14
+BtnMin.Font = Enum.Font.GothamBold
+BtnMin.Parent = TopBar
+Instance.new("UICorner", BtnMin).CornerRadius = UDim.new(0, 6)
+
+-- Botón cerrar
+local BtnClose = Instance.new("TextButton")
+BtnClose.Size = UDim2.new(0, 30, 0, 30)
+BtnClose.Position = UDim2.new(1, -38, 0.5, -15)
+BtnClose.BackgroundColor3 = Color3.fromRGB(180, 30, 50)
+BtnClose.Text = "✕"
+BtnClose.TextColor3 = C.white
+BtnClose.TextSize = 14
+BtnClose.Font = Enum.Font.GothamBold
+BtnClose.Parent = TopBar
+Instance.new("UICorner", BtnClose).CornerRadius = UDim.new(0, 6)
+
+-- ===== DRAG =====
+local dragging, dragStart, startPos = false, nil, nil
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset+delta.X, startPos.Y.Scale, startPos.Y.Offset+delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
+
+-- Minimizar / Cerrar
+local minimized = false
+local normalSize = UDim2.new(0, 420, 0, 520)
+BtnMin.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    TweenService:Create(Main, TweenInfo.new(0.3), {
+        Size = minimized and UDim2.new(0, 420, 0, 48) or normalSize
+    }):Play()
+    BtnMin.Text = minimized and "□" or "─"
+end)
+BtnClose.MouseButton1Click:Connect(function()
+    TweenService:Create(Main, TweenInfo.new(0.2), {Size=UDim2.new(0,420,0,0)}):Play()
+    task.wait(0.2)
+    ScreenGui:Destroy()
+end)
+
+-- ===== STATUS BAR =====
+local StatusBar = Instance.new("Frame")
+StatusBar.Size = UDim2.new(1, -20, 0, 28)
+StatusBar.Position = UDim2.new(0, 10, 0, 54)
+StatusBar.BackgroundColor3 = C.card
+StatusBar.BorderSizePixel = 0
+StatusBar.Parent = Main
+Instance.new("UICorner", StatusBar).CornerRadius = UDim.new(0, 6)
+
+local StatusDot = Instance.new("Frame")
+StatusDot.Size = UDim2.new(0, 8, 0, 8)
+StatusDot.Position = UDim2.new(0, 10, 0.5, -4)
+StatusDot.BackgroundColor3 = C.on
+StatusDot.BorderSizePixel = 0
+StatusDot.Parent = StatusBar
+Instance.new("UICorner", StatusDot).CornerRadius = UDim.new(1, 0)
+
+local StatusLbl = Instance.new("TextLabel")
+StatusLbl.Size = UDim2.new(1, -30, 1, 0)
+StatusLbl.Position = UDim2.new(0, 25, 0, 0)
+StatusLbl.BackgroundTransparency = 1
+StatusLbl.Text = "Listo — Esperando acción..."
+StatusLbl.TextColor3 = C.subtext
+StatusLbl.TextSize = 11
+StatusLbl.Font = Enum.Font.Gotham
+StatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+StatusLbl.Parent = StatusBar
+
+local function setStatus(txt, color)
+    StatusLbl.Text = txt
+    StatusDot.BackgroundColor3 = color or C.on
 end
 
--- Función para crear labels de sección
-local function crearSeparador(texto, posY, padre)
+-- ===== TABS =====
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -20, 0, 36)
+TabBar.Position = UDim2.new(0, 10, 0, 90)
+TabBar.BackgroundColor3 = C.panel
+TabBar.BorderSizePixel = 0
+TabBar.Parent = Main
+Instance.new("UICorner", TabBar).CornerRadius = UDim.new(0, 8)
+Instance.new("UIListLayout", TabBar).FillDirection = Enum.FillDirection.Horizontal
+
+local tabNames = {"🌾 Farm", "👤 Player", "🗺️ Misc"}
+local tabPages = {}
+local tabBtns  = {}
+local activeTab = 1
+
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -20, 0, 340)
+Content.Position = UDim2.new(0, 10, 0, 134)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+for i, name in ipairs(tabNames) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1/#tabNames, 0, 1, 0)
+    btn.BackgroundColor3 = i==1 and C.neon2 or Color3.fromRGB(30,30,55)
+    btn.Text = name
+    btn.TextColor3 = C.white
+    btn.TextSize = 12
+    btn.Font = Enum.Font.GothamBold
+    btn.BorderSizePixel = 0
+    btn.Parent = TabBar
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    tabBtns[i] = btn
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = C.neon2
+    page.Visible = i==1
+    page.Parent = Content
+    local layout = Instance.new("UIListLayout", page)
+    layout.Padding = UDim.new(0, 6)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    local pad = Instance.new("UIPadding", page)
+    pad.PaddingTop = UDim.new(0, 4)
+    tabPages[i] = page
+end
+
+local function switchTab(idx)
+    for i, p in ipairs(tabPages) do
+        p.Visible = i == idx
+        tabBtns[i].BackgroundColor3 = i==idx and C.neon2 or Color3.fromRGB(30,30,55)
+    end
+    activeTab = idx
+end
+for i, btn in ipairs(tabBtns) do
+    btn.MouseButton1Click:Connect(function() switchTab(i) end)
+end
+
+-- ===== HELPERS =====
+local function makeToggle(page, label, setting, color)
+    color = color or C.neon1
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -8, 0, 42)
+    row.BackgroundColor3 = C.card
+    row.BorderSizePixel = 0
+    row.LayoutOrder = #page:GetChildren()
+    row.Parent = page
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(0.9, 0, 0, 20)
-    lbl.Position = UDim2.new(0.05, 0, 0, posY)
+    lbl.Size = UDim2.new(0.7, 0, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
     lbl.BackgroundTransparency = 1
-    lbl.Text = texto
-    lbl.TextColor3 = Color3.fromRGB(255, 165, 0)
-    lbl.TextScaled = true
+    lbl.Text = label
+    lbl.TextColor3 = C.text
+    lbl.TextSize = 13
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local pill = Instance.new("TextButton")
+    pill.Size = UDim2.new(0, 52, 0, 26)
+    pill.Position = UDim2.new(1, -64, 0.5, -13)
+    pill.BackgroundColor3 = Settings[setting] and color or C.off
+    pill.Text = Settings[setting] and "ON" or "OFF"
+    pill.TextColor3 = C.white
+    pill.TextSize = 11
+    pill.Font = Enum.Font.GothamBold
+    pill.BorderSizePixel = 0
+    pill.Parent = row
+    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+    pill.MouseButton1Click:Connect(function()
+        Settings[setting] = not Settings[setting]
+        TweenService:Create(pill, TweenInfo.new(0.2), {
+            BackgroundColor3 = Settings[setting] and color or C.off
+        }):Play()
+        pill.Text = Settings[setting] and "ON" or "OFF"
+    end)
+    return row
+end
+
+local function makeLabel(page, txt, color)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -8, 0, 22)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "  " .. txt
+    lbl.TextColor3 = color or C.neon1
+    lbl.TextSize = 11
     lbl.Font = Enum.Font.GothamBold
-    lbl.Parent = padre
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.LayoutOrder = #page:GetChildren()
+    lbl.Parent = page
     return lbl
 end
 
--- Sección Farm
-crearSeparador("— FARM —", 42, Frame)
-local BtnAutoFarm  = crearBoton("Auto Farm",   62, Frame)
-local BtnFruit     = crearBoton("Auto Fruit",  105, Frame)
-local BtnQuest     = crearBoton("Auto Quest",  148, Frame)
-local BtnAntiAFK   = crearBoton("Anti-AFK",    191, Frame)
-local BtnAutoLevel = crearBoton("Auto Nivel",  234, Frame)
+local function makeButton(page, label, color, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -8, 0, 38)
+    btn.BackgroundColor3 = color or C.neon2
+    btn.Text = label
+    btn.TextColor3 = C.white
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold
+    btn.BorderSizePixel = 0
+    btn.LayoutOrder = #page:GetChildren()
+    btn.Parent = page
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
 
--- Sección Isla
-crearSeparador("— ISLA —", 278, Frame)
-local IslaLabel = Instance.new("TextLabel")
-IslaLabel.Size = UDim2.new(0.9, 0, 0, 20)
-IslaLabel.Position = UDim2.new(0.05, 0, 0, 298)
-IslaLabel.BackgroundTransparency = 1
-IslaLabel.Text = "Isla: Starter Island"
-IslaLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
-IslaLabel.TextScaled = true
-IslaLabel.Font = Enum.Font.Gotham
-IslaLabel.Parent = Frame
+-- ===== CONTENIDO TAB 1: FARM =====
+local p1 = tabPages[1]
+makeLabel(p1, "⚔️  COMBATE", C.neon1)
+makeToggle(p1, "Auto Farm",        "AutoFarm",    C.neon1)
+makeToggle(p1, "Auto Click (M1)",  "AutoClick",   C.neon3)
+makeToggle(p1, "Fast Attack",      "FastAttack",  C.neon3)
+makeLabel(p1, "📋  MISIONES", C.neon2)
+makeToggle(p1, "Auto Quest",       "AutoQuest",   C.neon2)
+makeToggle(p1, "Auto Nivel",       "AutoLevel",   C.neon2)
+makeLabel(p1, "🍎  FRUTAS", C.neonRed)
+makeToggle(p1, "Fruit Sniper",     "AutoFruit",   C.neonRed)
 
-local BtnIslaAnterior = Instance.new("TextButton")
-BtnIslaAnterior.Size = UDim2.new(0.4, 0, 0, 30)
-BtnIslaAnterior.Position = UDim2.new(0.05, 0, 0, 320)
-BtnIslaAnterior.BackgroundColor3 = Color3.fromRGB(60, 60, 180)
-BtnIslaAnterior.Text = "◀ Anterior"
-BtnIslaAnterior.TextColor3 = Color3.new(1,1,1)
-BtnIslaAnterior.TextScaled = true
-BtnIslaAnterior.Font = Enum.Font.GothamBold
-BtnIslaAnterior.Parent = Frame
-local c3 = Instance.new("UICorner") c3.CornerRadius = UDim.new(0,6) c3.Parent = BtnIslaAnterior
+-- ===== CONTENIDO TAB 2: PLAYER =====
+local p2 = tabPages[2]
+makeLabel(p2, "🛡️  PROTECCIÓN", C.neon1)
+makeToggle(p2, "God Mode",         "GodMode",     C.neon3)
+makeToggle(p2, "Brig Mod",         "BrigMod",     C.neon2)
+makeToggle(p2, "Anti-AFK",         "AntiAFK",     C.neon1)
+makeLabel(p2, "⚡  VELOCIDAD", C.neon3)
 
-local BtnIslaSiguiente = Instance.new("TextButton")
-BtnIslaSiguiente.Size = UDim2.new(0.4, 0, 0, 30)
-BtnIslaSiguiente.Position = UDim2.new(0.52, 0, 0, 320)
-BtnIslaSiguiente.BackgroundColor3 = Color3.fromRGB(60, 60, 180)
-BtnIslaSiguiente.Text = "Siguiente ▶"
-BtnIslaSiguiente.TextColor3 = Color3.new(1,1,1)
-BtnIslaSiguiente.TextScaled = true
-BtnIslaSiguiente.Font = Enum.Font.GothamBold
-BtnIslaSiguiente.Parent = Frame
-local c4 = Instance.new("UICorner") c4.CornerRadius = UDim.new(0,6) c4.Parent = BtnIslaSiguiente
+-- Slider WalkSpeed visual
+local wsRow = Instance.new("Frame")
+wsRow.Size = UDim2.new(1,-8,0,56)
+wsRow.BackgroundColor3 = C.card
+wsRow.BorderSizePixel = 0
+wsRow.LayoutOrder = #p2:GetChildren()
+wsRow.Parent = p2
+Instance.new("UICorner",wsRow).CornerRadius = UDim.new(0,8)
 
-local BtnTeleport = Instance.new("TextButton")
-BtnTeleport.Size = UDim2.new(0.9, 0, 0, 30)
-BtnTeleport.Position = UDim2.new(0.05, 0, 0, 358)
-BtnTeleport.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
-BtnTeleport.Text = "🚀 Ir a Isla"
-BtnTeleport.TextColor3 = Color3.new(1,1,1)
-BtnTeleport.TextScaled = true
-BtnTeleport.Font = Enum.Font.GothamBold
-BtnTeleport.Parent = Frame
-local c5 = Instance.new("UICorner") c5.CornerRadius = UDim.new(0,6) c5.Parent = BtnTeleport
+local wsLbl = Instance.new("TextLabel")
+wsLbl.Size = UDim2.new(1,0,0,22)
+wsLbl.Position = UDim2.new(0,12,0,4)
+wsLbl.BackgroundTransparency = 1
+wsLbl.Text = "WalkSpeed: 16"
+wsLbl.TextColor3 = C.text
+wsLbl.TextSize = 12
+wsLbl.Font = Enum.Font.Gotham
+wsLbl.TextXAlignment = Enum.TextXAlignment.Left
+wsLbl.Parent = wsRow
 
--- Status
-StatusLabel.Size = UDim2.new(1, 0, 0, 25)
-StatusLabel.Position = UDim2.new(0, 0, 0, 398)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "Estado: Esperando..."
-StatusLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
-StatusLabel.TextScaled = true
-StatusLabel.Font = Enum.Font.Gotham
-StatusLabel.Parent = Frame
+local wsMinus = Instance.new("TextButton")
+wsMinus.Size = UDim2.new(0,28,0,24)
+wsMinus.Position = UDim2.new(0,12,0,28)
+wsMinus.BackgroundColor3 = C.neonRed
+wsMinus.Text = "−"
+wsMinus.TextColor3 = C.white
+wsMinus.TextSize = 16
+wsMinus.Font = Enum.Font.GothamBold
+wsMinus.BorderSizePixel = 0
+wsMinus.Parent = wsRow
+Instance.new("UICorner",wsMinus).CornerRadius = UDim.new(0,6)
 
--- ============ FUNCIONES FARM ============
+local wsPlus = Instance.new("TextButton")
+wsPlus.Size = UDim2.new(0,28,0,24)
+wsPlus.Position = UDim2.new(0,46,0,28)
+wsPlus.BackgroundColor3 = C.neon3
+wsPlus.Text = "+"
+wsPlus.TextColor3 = C.white
+wsPlus.TextSize = 16
+wsPlus.Font = Enum.Font.GothamBold
+wsPlus.BorderSizePixel = 0
+wsPlus.Parent = wsRow
+Instance.new("UICorner",wsPlus).CornerRadius = UDim.new(0,6)
+
+local wsVal = 16
+wsMinus.MouseButton1Click:Connect(function()
+    wsVal = math.max(16, wsVal - 10)
+    wsLbl.Text = "WalkSpeed: " .. wsVal
+    if character and humanoid then humanoid.WalkSpeed = wsVal end
+end)
+wsPlus.MouseButton1Click:Connect(function()
+    wsVal = math.min(500, wsVal + 10)
+    wsLbl.Text = "WalkSpeed: " .. wsVal
+    if character and humanoid then humanoid.WalkSpeed = wsVal end
+end)
+
+-- JumpPower
+local jpRow = Instance.new("Frame")
+jpRow.Size = UDim2.new(1,-8,0,56)
+jpRow.BackgroundColor3 = C.card
+jpRow.BorderSizePixel = 0
+jpRow.LayoutOrder = #p2:GetChildren()
+jpRow.Parent = p2
+Instance.new("UICorner",jpRow).CornerRadius = UDim.new(0,8)
+
+local jpLbl = Instance.new("TextLabel")
+jpLbl.Size = UDim2.new(1,0,0,22)
+jpLbl.Position = UDim2.new(0,12,0,4)
+jpLbl.BackgroundTransparency = 1
+jpLbl.Text = "JumpPower: 50"
+jpLbl.TextColor3 = C.text
+jpLbl.TextSize = 12
+jpLbl.Font = Enum.Font.Gotham
+jpLbl.TextXAlignment = Enum.TextXAlignment.Left
+jpLbl.Parent = jpRow
+
+local jpMinus = Instance.new("TextButton")
+jpMinus.Size = UDim2.new(0,28,0,24)
+jpMinus.Position = UDim2.new(0,12,0,28)
+jpMinus.BackgroundColor3 = C.neonRed
+jpMinus.Text = "−"
+jpMinus.TextColor3 = C.white
+jpMinus.TextSize = 16
+jpMinus.Font = Enum.Font.GothamBold
+jpMinus.BorderSizePixel = 0
+jpMinus.Parent = jpRow
+Instance.new("UICorner",jpMinus).CornerRadius = UDim.new(0,6)
+
+local jpPlus = Instance.new("TextButton")
+jpPlus.Size = UDim2.new(0,28,0,24)
+jpPlus.Position = UDim2.new(0,46,0,28)
+jpPlus.BackgroundColor3 = C.neon3
+jpPlus.Text = "+"
+jpPlus.TextColor3 = C.white
+jpPlus.TextSize = 16
+jpPlus.Font = Enum.Font.GothamBold
+jpPlus.BorderSizePixel = 0
+jpPlus.Parent = jpRow
+Instance.new("UICorner",jpPlus).CornerRadius = UDim.new(0,6)
+
+local jpVal = 50
+jpMinus.MouseButton1Click:Connect(function()
+    jpVal = math.max(50, jpVal - 25)
+    jpLbl.Text = "JumpPower: " .. jpVal
+    if character and humanoid then humanoid.JumpPower = jpVal end
+end)
+jpPlus.MouseButton1Click:Connect(function()
+    jpVal = math.min(500, jpVal + 25)
+    jpLbl.Text = "JumpPower: " .. jpVal
+    if character and humanoid then humanoid.JumpPower = jpVal end
+end)
+
+-- ===== CONTENIDO TAB 3: MISC =====
+local p3 = tabPages[3]
+makeLabel(p3, "🗺️  TELETRANSPORTE", C.neon1)
+
+local islaNameLbl = Instance.new("TextLabel")
+islaNameLbl.Size = UDim2.new(1,-8,0,32)
+islaNameLbl.BackgroundColor3 = C.card
+islaNameLbl.TextColor3 = C.neon1
+islaNameLbl.Text = "📍 " .. Islas[1].nombre .. "  (Nv." .. Islas[1].nivel .. ")"
+islaNameLbl.TextSize = 13
+islaNameLbl.Font = Enum.Font.GothamBold
+islaNameLbl.BorderSizePixel = 0
+islaNameLbl.LayoutOrder = #p3:GetChildren()
+islaNameLbl.Parent = p3
+Instance.new("UICorner",islaNameLbl).CornerRadius = UDim.new(0,8)
+
+local navRow = Instance.new("Frame")
+navRow.Size = UDim2.new(1,-8,0,38)
+navRow.BackgroundTransparency = 1
+navRow.BorderSizePixel = 0
+navRow.LayoutOrder = #p3:GetChildren()
+navRow.Parent = p3
+
+local btnPrev = Instance.new("TextButton")
+btnPrev.Size = UDim2.new(0.3,0,1,0)
+btnPrev.BackgroundColor3 = Color3.fromRGB(40,40,80)
+btnPrev.Text = "◀ Anterior"
+btnPrev.TextColor3 = C.white
+btnPrev.TextSize = 12
+btnPrev.Font = Enum.Font.GothamBold
+btnPrev.BorderSizePixel = 0
+btnPrev.Parent = navRow
+Instance.new("UICorner",btnPrev).CornerRadius = UDim.new(0,8)
+
+local btnNext = Instance.new("TextButton")
+btnNext.Size = UDim2.new(0.3,0,1,0)
+btnNext.Position = UDim2.new(0.35,0,0,0)
+btnNext.BackgroundColor3 = Color3.fromRGB(40,40,80)
+btnNext.Text = "Siguiente ▶"
+btnNext.TextColor3 = C.white
+btnNext.TextSize = 12
+btnNext.Font = Enum.Font.GothamBold
+btnNext.BorderSizePixel = 0
+btnNext.Parent = navRow
+Instance.new("UICorner",btnNext).CornerRadius = UDim.new(0,8)
+
+local btnTp = Instance.new("TextButton")
+btnTp.Size = UDim2.new(0.3,0,1,0)
+btnTp.Position = UDim2.new(0.7,0,0,0)
+btnTp.BackgroundColor3 = C.neon3
+btnTp.Text = "🚀 Ir"
+btnTp.TextColor3 = C.bg
+btnTp.TextSize = 13
+btnTp.Font = Enum.Font.GothamBold
+btnTp.BorderSizePixel = 0
+btnTp.Parent = navRow
+Instance.new("UICorner",btnTp).CornerRadius = UDim.new(0,8)
+
+local function updateIslaLbl()
+    islaNameLbl.Text = "📍 " .. Islas[islaIndex].nombre .. "  (Nv." .. Islas[islaIndex].nivel .. ")"
+end
+btnPrev.MouseButton1Click:Connect(function()
+    islaIndex = islaIndex==1 and #Islas or islaIndex-1
+    updateIslaLbl()
+end)
+btnNext.MouseButton1Click:Connect(function()
+    islaIndex = islaIndex==#Islas and 1 or islaIndex+1
+    updateIslaLbl()
+end)
+btnTp.MouseButton1Click:Connect(function()
+    character = player.Character
+    if character and character:FindFirstChild("HumanoidRootPart") then
+        character.HumanoidRootPart.CFrame = CFrame.new(Islas[islaIndex].pos)
+        setStatus("Teletransportado → " .. Islas[islaIndex].nombre, C.neon3)
+    end
+end)
+
+makeLabel(p3, "⚙️  AJUSTES", C.neon2)
+makeButton(p3, "🔄 Recargar personaje", Color3.fromRGB(60,60,120), function()
+    player:LoadCharacter()
+    setStatus("Personaje recargado", C.neon1)
+end)
+makeButton(p3, "🗑️ Cerrar GUI", C.neonRed, function()
+    ScreenGui:Destroy()
+end)
+
+-- ============ FUNCIONES LÓGICA ============
+
+local function getChar()
+    character  = player.Character
+    if not character then return false end
+    humanoid   = character:FindFirstChild("Humanoid")
+    rootPart   = character:FindFirstChild("HumanoidRootPart")
+    return humanoid and rootPart and humanoid.Health > 0
+end
 
 local function getNearestEnemy()
-    local nearest, shortestDist = nil, Settings.FarmRadius
+    if not getChar() then return nil end
+    local nearest, best = nil, Settings.FarmRadius
     for _, obj in pairs(workspace:GetDescendants()) do
-        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and obj:FindFirstChild("HumanoidRootPart") then
-            if obj.Humanoid.Health > 0 and obj ~= character then
-                local dist = (character.HumanoidRootPart.Position - obj.HumanoidRootPart.Position).Magnitude
-                if dist < shortestDist then
-                    shortestDist = dist
-                    nearest = obj
-                end
+        if obj:IsA("Model") and obj ~= character then
+            local h = obj:FindFirstChild("Humanoid")
+            local r = obj:FindFirstChild("HumanoidRootPart")
+            if h and r and h.Health > 0 then
+                local d = (rootPart.Position - r.Position).Magnitude
+                if d < best then best=d; nearest=obj end
             end
         end
     end
     return nearest
 end
 
-local function farmEnemy(enemy)
-    if enemy and enemy:FindFirstChild("HumanoidRootPart") then
-        character.HumanoidRootPart.CFrame = enemy.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
-    end
-end
-
-local function collectFruits()
+-- Fruit Sniper mejorado
+local function fruitSniper()
+    if not getChar() then return end
+    local best, bestDist = nil, math.huge
     for _, obj in pairs(workspace:GetDescendants()) do
-        if obj.Name == "Fruit" or obj.Name:find("Fruit") then
-            if obj:FindFirstChild("Handle") or obj:IsA("BasePart") then
-                local dist = (character.HumanoidRootPart.Position - obj.Position).Magnitude
-                if dist < 100 then
-                    character.HumanoidRootPart.CFrame = CFrame.new(obj.Position)
-                end
-            end
+        local isFruit = obj.Name:lower():find("fruit") or obj.Name:lower():find("devil")
+        if isFruit and obj:IsA("BasePart") then
+            local d = (rootPart.Position - obj.Position).Magnitude
+            if d < bestDist then bestDist=d; best=obj end
         end
     end
+    if best then
+        rootPart.CFrame = CFrame.new(best.Position + Vector3.new(0,3,0))
+        setStatus("Fruit Sniper → " .. best.Name, C.neonRed)
+    end
 end
 
+-- Auto Quest
 local function autoQuest()
+    if not getChar() then return end
     for _, obj in pairs(workspace:GetDescendants()) do
         if obj:IsA("Model") and (obj.Name:find("Quest") or obj.Name:find("NPC")) then
-            local root = obj:FindFirstChild("HumanoidRootPart")
-            if root then
-                local dist = (character.HumanoidRootPart.Position - root.Position).Magnitude
-                if dist < 10 then
+            local r = obj:FindFirstChild("HumanoidRootPart")
+            if r then
+                local d = (rootPart.Position - r.Position).Magnitude
+                if d < 10 then
                     pcall(function()
-                        game:GetService("ReplicatedStorage"):FindFirstChild("QuestStart"):FireServer({[1] = obj})
+                        game:GetService("ReplicatedStorage"):FindFirstChild("QuestStart"):FireServer({[1]=obj})
                     end)
                 else
-                    character.HumanoidRootPart.CFrame = root.CFrame * CFrame.new(0, 0, 4)
+                    rootPart.CFrame = r.CFrame * CFrame.new(0,0,4)
                 end
                 break
             end
@@ -213,99 +655,132 @@ local function autoQuest()
     end
 end
 
+-- Auto Nivel
+local function autoNivel()
+    if not getChar() then return end
+    local stats = player:FindFirstChild("leaderstats")
+    if not stats then return end
+    local lvl = stats:FindFirstChild("Level") or stats:FindFirstChild("Level ")
+    if not lvl then return end
+    local cur = lvl.Value
+    local best = Islas[1]
+    for _, isla in ipairs(Islas) do
+        if cur >= isla.nivel then best=isla end
+    end
+    rootPart.CFrame = CFrame.new(best.pos)
+    setStatus("Auto Nivel → " .. best.nombre, C.neon2)
+end
+
+-- God Mode
+local godConn
+local function toggleGodMode()
+    if Settings.GodMode then
+        godConn = RunService.Heartbeat:Connect(function()
+            if getChar() then humanoid.Health = humanoid.MaxHealth end
+        end)
+    else
+        if godConn then godConn:Disconnect(); godConn=nil end
+    end
+end
+
+-- Brig Mod (no caer del mapa)
+local brigConn
+local function toggleBrigMod()
+    if Settings.BrigMod then
+        brigConn = RunService.Heartbeat:Connect(function()
+            if getChar() and rootPart.Position.Y < -10 then
+                rootPart.CFrame = CFrame.new(rootPart.Position.X, 50, rootPart.Position.Z)
+            end
+        end)
+    else
+        if brigConn then brigConn:Disconnect(); brigConn=nil end
+    end
+end
+
+-- Anti-AFK
 local lastAFK = tick()
 local function antiAFK()
     if tick() - lastAFK >= 240 then
         lastAFK = tick()
-        local VirtualUser = game:GetService("VirtualUser")
-        VirtualUser:Button1Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
-        task.wait(0.1)
-        VirtualUser:Button1Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+        pcall(function()
+            VirtualUser:Button1Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button1Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+        end)
     end
 end
 
--- Auto Nivel: va a la isla recomendada según tu nivel actual
-local function autoNivel()
-    local stats = player:FindFirstChild("leaderstats")
-    if not stats then return end
-    local nivel = stats:FindFirstChild("Level") or stats:FindFirstChild("Level ")
-    if not nivel then return end
-    local nivelActual = nivel.Value
-    local mejorIsla = Islas[1]
-    for _, isla in ipairs(Islas) do
-        if nivelActual >= isla.nivel then
-            mejorIsla = isla
-        end
-    end
-    StatusLabel.Text = "Auto Nivel → " .. mejorIsla.nombre
-    character.HumanoidRootPart.CFrame = CFrame.new(mejorIsla.pos)
-end
-
--- ============ SELECCIÓN DE ISLA ============
-
-local islaIndex = 1
-
-local function actualizarIslaLabel()
-    IslaLabel.Text = "Isla: " .. Islas[islaIndex].nombre .. " (Nv." .. Islas[islaIndex].nivel .. ")"
-end
-
-BtnIslaAnterior.MouseButton1Click:Connect(function()
-    islaIndex = islaIndex - 1
-    if islaIndex < 1 then islaIndex = #Islas end
-    actualizarIslaLabel()
-end)
-
-BtnIslaSiguiente.MouseButton1Click:Connect(function()
-    islaIndex = islaIndex + 1
-    if islaIndex > #Islas then islaIndex = 1 end
-    actualizarIslaLabel()
-end)
-
-BtnTeleport.MouseButton1Click:Connect(function()
-    local isla = Islas[islaIndex]
-    character.HumanoidRootPart.CFrame = CFrame.new(isla.pos)
-    StatusLabel.Text = "Teletransportado a " .. isla.nombre
-end)
-
--- ============ TOGGLES ============
-
-local function toggleBtn(btn, setting)
-    Settings[setting] = not Settings[setting]
-    if Settings[setting] then
-        btn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
-        btn.Text = btn.Text:gsub(": OFF", ": ON")
-    else
-        btn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
-        btn.Text = btn.Text:gsub(": ON", ": OFF")
+-- Auto Click
+local clickConn
+local function handleAutoClick()
+    if Settings.AutoClick and not clickConn then
+        clickConn = RunService.Heartbeat:Connect(function()
+            if Settings.AutoClick then
+                pcall(function()
+                    VirtualUser:Button1Down(Vector2.new(mouse.X, mouse.Y), workspace.CurrentCamera.CFrame)
+                    task.wait(Settings.ClickSpeed)
+                    VirtualUser:Button1Up(Vector2.new(mouse.X, mouse.Y), workspace.CurrentCamera.CFrame)
+                end)
+            else
+                clickConn:Disconnect(); clickConn=nil
+            end
+        end)
     end
 end
-
-BtnAutoFarm.MouseButton1Click:Connect(function()  toggleBtn(BtnAutoFarm,  "AutoFarm")         end)
-BtnFruit.MouseButton1Click:Connect(function()     toggleBtn(BtnFruit,     "AutoCollectFruit") end)
-BtnQuest.MouseButton1Click:Connect(function()     toggleBtn(BtnQuest,     "AutoQuest")        end)
-BtnAntiAFK.MouseButton1Click:Connect(function()   toggleBtn(BtnAntiAFK,   "AntiAFK")          end)
-BtnAutoLevel.MouseButton1Click:Connect(function() toggleBtn(BtnAutoLevel, "AutoLevel")        end)
 
 -- ============ LOOP PRINCIPAL ============
+local farmTimer  = 0
+local fruitTimer = 0
+local questTimer = 0
 
-RunService.Heartbeat:Connect(function()
-    if not player.Character then return end
-    character = player.Character
-    humanoid = character:FindFirstChild("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then return end
+RunService.Heartbeat:Connect(function(dt)
+    if not getChar() then return end
 
-    if Settings.AutoFarm then
+    farmTimer  = farmTimer  + dt
+    fruitTimer = fruitTimer + dt
+    questTimer = questTimer + dt
+
+    -- Auto Farm + Fast Attack
+    if Settings.AutoFarm and farmTimer >= (Settings.FastAttack and Settings.AttackSpeed or 0.3) then
+        farmTimer = 0
         local enemy = getNearestEnemy()
-        if enemy then
-            StatusLabel.Text = "Farmeando: " .. enemy.Name
-            farmEnemy(enemy)
+        if enemy and enemy:FindFirstChild("HumanoidRootPart") then
+            rootPart.CFrame = enemy.HumanoidRootPart.CFrame * CFrame.new(0,0,3)
+            setStatus("⚔️ Farmeando: " .. enemy.Name, C.neon1)
         else
-            StatusLabel.Text = "Buscando enemigos..."
+            setStatus("🔍 Buscando enemigos...", C.subtext)
         end
     end
 
-    if Settings.AutoCollectFruit then collectFruits() end
-    if Settings.AutoQuest then autoQuest() end
+    -- Fruit Sniper
+    if Settings.AutoFruit and fruitTimer >= 1 then
+        fruitTimer = 0
+        fruitSniper()
+    end
+
+    -- Auto Quest
+    if Settings.AutoQuest and questTimer >= 0.5 then
+        questTimer = 0
+        setStatus("📋 Buscando misión...", C.neon2)
+        autoQuest()
+    end
+
+    -- Auto Nivel
+    if Settings.AutoLevel and questTimer >= 3 then
+        autoNivel()
+    end
+
+    -- God Mode toggle watch
+    if Settings.GodMode and not godConn then toggleGodMode()
+    elseif not Settings.GodMode and godConn then toggleGodMode() end
+
+    -- Brig Mod toggle watch
+    if Settings.BrigMod and not brigConn then toggleBrigMod()
+    elseif not Settings.BrigMod and brigConn then toggleBrigMod() end
+
+    -- Anti AFK
     if Settings.AntiAFK then antiAFK() end
-    if Settings.AutoLevel then autoNivel() end
+
+    -- Auto Click
+    if Settings.AutoClick then handleAutoClick() end
 end)
